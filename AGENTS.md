@@ -1,0 +1,114 @@
+# AGENTS.md
+
+Instructions for coding agents working in this repo. `CLAUDE.md` imports this file, so edit this one.
+
+`workbench_3d` holds several 3D printing projects. We are a team: be efficient, and fine-tune models before committing filament to them.
+
+## Behaviour
+
+- Make the routine design calls yourself and say what you chose. Ask when the answer changes what gets built.
+- **Show before building.** Get an OK on a preview of the subject and framing before generating or regenerating models.
+- Check requirements with numbers (relief per piece, print time, filament, changes) and report where one is not met, with the trade-off and your pick.
+- Report what was not verified, such as anything only a physical print can show.
+- Look at your own renders before presenting them, then open them for the owner.
+- Never start a print, commit or push without the owner's go-ahead.
+- Leave files the owner added (such as reference photos) where they are unless asked to move them.
+
+## Procedure for a new project
+
+1. **Brief:** subject, final size, piece size, loaded colors. Look at any reference photos first.
+2. **Data:** gather it, and confirm the subject is centred by measuring its extent, not by guessing.
+3. **Preview:** an image with the framing and piece grid in print colors, plus alternatives if requirements conflict. Wait for OK.
+4. **Generate:** Rust tool writes the `.3mf` files; meshes must be checked watertight.
+5. **Slice:** every file through the Bambu Studio CLI; record time and filament.
+6. **Inspect:** viewer snapshots, including undersides.
+7. **Deliver**, update `root.md`, then test-print one piece before the full set.
+
+## Deliverables (every project)
+
+- Print-ready `.3mf` files in `models/`: `test-<piece>.3mf` and `plate-<n>.3mf`
+- A Rust viewer that reads those exact files: assembled, plates, single piece, underside, piece IDs, a `--snapshot` mode, launched with `cargo view`
+- A preview image for approval, and for terrain a labelled topographic map (places, peaks with heights, water, roads, contours, piece grid, scale, north, legend, data credits) in `docs/`
+- `root.md` with design choices, filament slots, print time and grams per file, and commands
+
+## Slicing
+
+Start from lightning infill 10%, purge into infill and per-color-pair purge volumes (in `settings.rs`): on Gardunha this cut filament 27% and time 10% against 0.20mm Standard. Compare settings with `cargo run --release --bin tune` and keep only optimized model files.
+
+## Definition of print-ready
+
+The owner only opens the file in Bambu Studio, checks the colors and prints: no modelling, cutting or repair there.
+
+- Set up for the A1 (256 × 256 × 256 mm), at most four filaments already assigned
+- Anything too big is already split
+- Parts oriented and arranged on plates, supports kept to a minimum
+- Watertight and slices without errors
+
+## Style
+
+**Puzzles**
+- Square pieces, 0.15 mm trimmed per side. Small, but no smaller than about 30 mm
+- Avoid dull pieces: minimise those with little relief
+- ID (column letter west to east, row number north to south) engraved 0.6 mm underneath, mirrored to read when flipped, underline marking south
+
+**Terrain colors** (filament slots, from the owner's reference prints)
+
+| Slot | Color | Used for |
+|---|---|---|
+| 1 | blue | base, water, lowest ground |
+| 2 | white | middle heights |
+| 3 | orange | high ground |
+| 4 | red | highest ridges and peaks |
+
+Colors follow elevation by one rule across the whole model. Vertical exaggeration is 1.5× unless the owner says otherwise.
+
+## Project layout
+
+```
+projects/<project-name>/     # kebab-case
+  root.md                    # required
+  docs/.gitkeep              # documentation, maps, previews
+  files/.gitkeep             # supporting files; files/data/ is downloaded and ignored
+  scripts/.gitkeep           # one Cargo project
+  models/.gitkeep            # never committed
+```
+
+`root.md` starts with:
+
+```yaml
+---
+name: <project-name>        # same as the folder
+description: <one line>
+status: idea                # idea | designing | printing | done | paused
+created: YYYY-MM-DD
+updated: YYYY-MM-DD         # change on every edit
+filaments: []               # up to 4, in slot order
+---
+```
+
+Models stay out of git to keep the repo small; `.gitignore` covers `models/` and model and G-code files anywhere. Git is not a backup for them.
+
+## Code
+
+- All scripts and tooling are in **Rust**. No Python or shell script files; use Cargo aliases as launchers.
+- Pin the toolchain per project in `rust-toolchain.toml`. Keep dependencies light.
+- Tunable values are named constants at the top of the file.
+- `projects/serra-da-gardunha/scripts/` is the working reference for terrain, 3MF writing, engraving and the viewer.
+
+## Setup and gotchas
+
+- macOS; Bambu Lab A1, 0.4 mm nozzle; Bambu PLA Basic, 0.20mm Standard; Bambu Studio 02.09.02.65
+- CLI: `/Applications/BambuStudio.app/Contents/MacOS/BambuStudio`
+- A generated 3MF needs `Metadata/project_settings.config` with every inherited profile value resolved (see `settings.rs`), or colors are lost or the CLI crashes
+- Change one slicing setting at a time and measure it with `tune`
+- In zsh, pass several settings as an array; an unquoted string is not split
+- A full disk shows up as a vague slicing error: check free space first
+- No Bambu Studio MCP servers: the community ones found were unofficial and little used, and their code was not reviewed
+
+## Publishing
+
+The repo is public. Commit with the GitHub no-reply email, never a personal one, and add nothing private. Credit data sources in `README.md`.
+
+## Maintaining this file
+
+The agent owns this file. Update it when a decision, tool or convention changes, remove what is no longer true, and keep it short.

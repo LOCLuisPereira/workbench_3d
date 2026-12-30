@@ -1,0 +1,17 @@
+.DS_Store
+
+# Models stay local
+projects/*/models/*
+!projects/*/models/.gitkeep
+*.[sS][tT][lL]
+*.3[mM][fF]
+*.[sS][tT][eE][pP]
+*.[sS][tT][pP]
+*.[oO][bB][jJ]
+*.[gG][cC][oO][dD][eE]
+
+# Rust build output
+target/
+
+# Downloaded source data, re-fetched by scripts
+projects/*/files/data/
