@@ -6,7 +6,7 @@
 
 | Project | What it is |
 |---|---|
-| [serra-da-gardunha](projects/serra-da-gardunha/root.md) | 25 x 25 cm, 36-piece terrain puzzle of Serra da Gardunha, Portugal |
+| [serra-da-gardunha](projects/serra-da-gardunha/root.md) | 25 x 25 cm, 36-piece terrain puzzle of Serra da Gardunha, Portugal, with inlaid rivers |
 
 ![Labelled map of the puzzle area](projects/serra-da-gardunha/docs/topographic-map.svg)
 
@@ -21,22 +21,23 @@ cargo run --release --bin generate   # downloads map data, writes ../models/*.3m
 cargo view                           # 3D viewer
 ```
 
-Models are not in git; `generate` rebuilds them. Then open a `.3mf` in Bambu Studio, load blue, white, orange and red in slots 1 to 4, and print `test-C3.3mf` before the plates.
+Models are not in git; `generate` rebuilds them. Then open a `.3mf` in Bambu Studio, load blue, white, orange and red in slots 1 to 4, and print `test-C3.3mf` and `test-rivers-C3.3mf` before the plates. The `rivers-` files are the blue strips to glue into the grooves.
 
 ## Slicing optimization
 
-Compared with the 0.20mm Standard profile, on all 36 pieces (slicer estimates):
+All 36 pieces, slicer estimates:
 
 | | Time | Filament |
 |---|---|---|
-| Standard | 23 h 27 | 458 g |
-| Optimized | 21 h 08 | 332 g |
+| Painted water, 0.20mm Standard | 23 h 27 | 458 g |
+| Painted water, tuned settings | 21 h 08 | 332 g |
+| Inlaid water, tuned settings | 11 h 47 | 239 g |
 
-- **Lightning infill at 10%:** the biggest saving; it only supports the top surface
-- **Purge volumes per color pair:** less when going to a dark color, more when going to a light one
-- **Purge into infill:** hides part of the waste inside the piece
+- **Separate water strips:** the biggest saving, as there are far fewer filament changes
+- **Colours as flat height bands:** each layer prints in one filament
+- **Lightning infill at 10%**, purge into infill and purge volumes per color pair
 
-These have not been verified on a physical print yet. Check the test piece for color bleed, rough tops and sturdiness. 0.24 mm layers save about 2 more hours but show more layer steps.
+None of this has been verified on a physical print yet. Check that the strips fit and bend, and that the pieces feel solid.
 
 To try other settings:
 

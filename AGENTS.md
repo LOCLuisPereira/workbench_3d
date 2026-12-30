@@ -26,10 +26,20 @@ Instructions for coding agents working in this repo. `CLAUDE.md` imports this fi
 
 ## Deliverables (every project)
 
-- Print-ready `.3mf` files in `models/`: `test-<piece>.3mf` and `plate-<n>.3mf`
+- Print-ready `.3mf` files in `models/`: `test-<piece>.3mf` and `plate-<n>.3mf`, plus `rivers-<n>.3mf` and `test-rivers-<piece>.3mf` for terrain with water
 - A Rust viewer that reads those exact files: assembled, plates, single piece, underside, piece IDs, a `--snapshot` mode, launched with `cargo view`
 - A preview image for approval, and for terrain a labelled topographic map (places, peaks with heights, water, roads, contours, piece grid, scale, north, legend, data credits) in `docs/`
 - `root.md` with design choices, filament slots, print time and grams per file, and commands
+
+## Colour without waste
+
+Filament changes dominate time and waste. Design them out before tuning settings:
+
+- Make colours flat height bands, so each layer prints in one filament. No surface painting
+- Print thin features such as water as separate flat inlay strips that glue into grooves (`inlay.rs`): 0.8 mm groove, 0.6 mm strip, 0.1 mm clearance per side, at least 1 mm wide
+- Lay strips out as seen on their piece, with an ID tag, and leave out bits under 4 mm
+
+On Gardunha this took the set from 21 h and 332 g (painted water) to 12 h and 239 g.
 
 ## Slicing
 
@@ -55,7 +65,7 @@ The owner only opens the file in Bambu Studio, checks the colors and prints: no 
 
 | Slot | Color | Used for |
 |---|---|---|
-| 1 | blue | base, water, lowest ground |
+| 1 | blue | base, lowest ground, water strips |
 | 2 | white | middle heights |
 | 3 | orange | high ground |
 | 4 | red | highest ridges and peaks |
@@ -100,6 +110,7 @@ Models stay out of git to keep the repo small; `.gitignore` covers `models/` and
 - macOS; Bambu Lab A1, 0.4 mm nozzle; Bambu PLA Basic, 0.20mm Standard; Bambu Studio 02.09.02.65
 - CLI: `/Applications/BambuStudio.app/Contents/MacOS/BambuStudio`
 - A generated 3MF needs `Metadata/project_settings.config` with every inherited profile value resolved (see `settings.rs`), or colors are lost or the CLI crashes
+- Edit Rust sources with the Edit tool; multi-line regex patching has silently removed code
 - Change one slicing setting at a time and measure it with `tune`
 - In zsh, pass several settings as an array; an unquoted string is not split
 - A full disk shows up as a vague slicing error: check free space first

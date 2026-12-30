@@ -29,6 +29,42 @@ impl Mesh {
             self.tri(p[0], p[i], p[i + 1], paint);
         }
     }
+    /// Watertight extrusion of the set cells of a raster (`width` cells per row).
+    pub fn slab(mask: &[bool], width: usize, cell: f64, at: (f64, f64), lo: f64, hi: f64) -> Mesh {
+        let height: Vec<f64> = mask.iter().map(|&m| if m { hi - lo } else { 0.0 }).collect();
+        Mesh::relief(&height, width, cell, at)
+    }
+
+    /// Solid with a flat underside at z = 0 and the given height per cell (0 = no material).
+    pub fn relief(height: &[f64], width: usize, cell: f64, at: (f64, f64)) -> Mesh {
+        let mut m = Mesh::default();
+        let rows = height.len() / width;
+        let h = |i: isize, j: isize| if i < 0 || j < 0 || i >= width as isize || j >= rows as isize { 0.0 } else { height[j as usize * width + i as usize] };
+        let p = |i: isize, j: isize, z: f64| [at.0 + i as f64 * cell, at.1 + j as f64 * cell, z];
+        let mut levels = height.to_vec();
+        levels.push(0.0);
+        levels.sort_by(f64::total_cmp);
+        levels.dedup();
+        for j in 0..rows as isize {
+            for i in 0..width as isize {
+                let z = h(i, j);
+                if z <= 0.0 {
+                    continue;
+                }
+                m.fan(&[p(i, j, z), p(i + 1, j, z), p(i + 1, j + 1, z), p(i, j + 1, z)], 0);
+                m.fan(&[p(i, j, 0.0), p(i, j + 1, 0.0), p(i + 1, j + 1, 0.0), p(i + 1, j, 0.0)], 0);
+                // walls down to lower neighbours, split at every level so edges match
+                for (di, dj, a, b) in [(1, 0, (i + 1, j), (i + 1, j + 1)), (-1, 0, (i, j + 1), (i, j)), (0, 1, (i + 1, j + 1), (i, j + 1)), (0, -1, (i, j), (i + 1, j))] {
+                    let n = h(i + di, j + dj);
+                    for s in levels.windows(2).filter(|s| s[0] >= n && s[1] <= z) {
+                        m.fan(&[p(a.0, a.1, s[0]), p(b.0, b.1, s[0]), p(b.0, b.1, s[1]), p(a.0, a.1, s[1])], 0);
+                    }
+                }
+            }
+        }
+        m
+    }
+
     /// Number of directed edges without exactly one opposite partner. 0 means watertight.
     pub fn open_edges(&self) -> usize {
         let mut e: HashMap<(u32, u32), u32> = HashMap::new();

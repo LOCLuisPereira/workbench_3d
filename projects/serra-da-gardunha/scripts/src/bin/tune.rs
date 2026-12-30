@@ -17,7 +17,7 @@ fn variant(src: &Path, dst: &Path, set: &[(&str, &str)]) -> Result<()> {
         f.read_to_end(&mut body)?;
         if name == SETTINGS {
             let mut s: Value = serde_json::from_slice(&body)?;
-            for (k, v) in set {
+            for (k, v) in set.iter().filter(|s| !s.0.starts_with("--")) {
                 let old = s.get(*k).with_context(|| format!("unknown setting {k}"))?;
                 s[*k] = match old {
                     // "a,b,c" sets each element, a single value fills the array

@@ -139,13 +139,18 @@ pub fn id_mask(id: &str) -> Vec<bool> {
     for x in 0..width {
         set(x, 9);
     }
-    // cells touching only at a corner would make the mesh non-manifold
+    fill_corners(&mut mask, CELLS);
+    mask
+}
+
+/// Cells touching only at a corner would make a mesh non-manifold: join them.
+pub fn fill_corners(mask: &mut [bool], width: usize) {
     loop {
         let mut changed = false;
-        for j in 0..CELLS - 1 {
-            for i in 0..CELLS - 1 {
-                let k = j * CELLS + i;
-                let (a, b, c, d) = (mask[k], mask[k + 1], mask[k + CELLS], mask[k + CELLS + 1]);
+        for j in 0..mask.len() / width - 1 {
+            for i in 0..width - 1 {
+                let k = j * width + i;
+                let (a, b, c, d) = (mask[k], mask[k + 1], mask[k + width], mask[k + width + 1]);
                 if a == d && b == c && a != b {
                     mask[if a { k + 1 } else { k }] = true;
                     changed = true;
@@ -153,7 +158,7 @@ pub fn id_mask(id: &str) -> Vec<bool> {
             }
         }
         if !changed {
-            return mask;
+            return;
         }
     }
 }

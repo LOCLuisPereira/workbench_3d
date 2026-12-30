@@ -7,6 +7,29 @@ use std::{collections::HashMap, fs::File, io::Read, path::Path};
 type V = [f32; 3];
 struct Piece { id: String, plate: usize, plate_pos: [f32; 2], tris: Vec<([V; 3], u8)>, height: f32 }
 
+/// Terrain heights of a piece on its vertex grid, to lay the water strips into the grooves.
+fn heights(p: &Piece) -> (Vec<f32>, f32) {
+    let step = (PIECE - 2.0 * GAP) as f32 / 124.0;
+    let mut h = vec![0.0f32; 125 * 125];
+    for v in p.tris.iter().flat_map(|t| t.0) {
+        let k = |a: f32| ((a / step).round() as usize).min(124);
+        let cell = &mut h[k(v[1]) * 125 + k(v[0])];
+        *cell = cell.max(v[2]);
+    }
+    (h, step)
+}
+
+fn drape(piece: &Piece, strips: &Piece) -> Vec<([V; 3], u8)> {
+    let (h, step) = heights(piece);
+    let at = |x: f32, y: f32| {
+        let (fx, fy) = ((x / step).clamp(0.0, 123.999), (y / step).clamp(0.0, 123.999));
+        let (i, j, u, v) = (fx as usize, fy as usize, fx.fract(), fy.fract());
+        let g = |i: usize, j: usize| h[j * 125 + i];
+        (g(i, j) * (1.0 - u) + g(i + 1, j) * u) * (1.0 - v) + (g(i, j + 1) * (1.0 - u) + g(i + 1, j + 1) * u) * v
+    };
+    strips.tris.iter().map(|(t, c)| (t.map(|q| [q[0], q[1], at(q[0], q[1]) + q[2]]), *c)).collect()
+}
+
 fn entry(z: &mut zip::ZipArchive<File>, name: &str) -> Result<String> {
     let mut s = String::new();
     z.by_name(name)?.read_to_string(&mut s)?;
@@ -57,7 +80,7 @@ fn load(path: &Path, plate: usize) -> Result<Vec<Piece>> {
 #[derive(Clone, Copy, PartialEq)]
 enum Mode { Assembled, Plates, Single }
 
-struct View { mode: Mode, yaw: f32, tilt: f32, zoom: f32, pan: [f32; 2], flipped: bool, explode: f32, selected: usize, labels: bool }
+struct View { mode: Mode, yaw: f32, tilt: f32, zoom: f32, pan: [f32; 2], flipped: bool, explode: f32, selected: usize, labels: bool, inlays: bool }
 
 struct Frame { w: usize, h: usize, px: Vec<u32>, depth: Vec<f32>, ids: Vec<u8> }
 
@@ -113,11 +136,13 @@ impl Frame {
     }
 }
 
-fn render(f: &mut Frame, pieces: &[Piece], v: &View) {
+fn render(f: &mut Frame, pieces: &[Piece], loose: &[Piece], draped: &[Vec<([V; 3], u8)>], v: &View) {
     f.px.fill(0x2B3038);
     f.depth.fill(f32::MIN);
     f.ids.fill(0);
-    let plates = pieces.iter().map(|p| p.plate + 1).max().unwrap_or(1);
+    let plates = pieces.iter().chain(loose).map(|p| p.plate + 1).max().unwrap_or(1);
+    // print plates are shown three to a row
+    let plate_at = |n: usize| [(n % 3) as f32 * 276.0, -((n / 3) as f32) * 276.0];
     let half = GRID as f32 * PIECE as f32 / 2.0;
     // world position of each shown piece's corner, and the centre of the scene
     let (place, centre, span): (Vec<Option<[f32; 2]>>, [f32; 2], f32) = match v.mode {
@@ -126,10 +151,10 @@ fn render(f: &mut Frame, pieces: &[Piece], v: &View) {
             let at = |i: f32| i * PIECE as f32 * (1.0 + v.explode) + GAP as f32;
             Some([at(col), at(GRID as f32 - 1.0 - row)])
         }).collect(), [half * (1.0 + v.explode) - v.explode * PIECE as f32 / 2.0; 2], half * 2.0 * (1.0 + v.explode)),
-        Mode::Plates => (pieces.iter().map(|p| Some([p.plate_pos[0] + p.plate as f32 * 276.0, p.plate_pos[1]])).collect(), [plates as f32 * 138.0 - 10.0, 128.0], plates as f32 * 276.0),
+        Mode::Plates => (pieces.iter().map(|p| Some([p.plate_pos[0] + plate_at(p.plate)[0], p.plate_pos[1] + plate_at(p.plate)[1]])).collect(), [404.0, 128.0 - 138.0 * ((plates - 1) / 3) as f32], 820.0),
         Mode::Single => (pieces.iter().enumerate().map(|(i, _)| (i == v.selected).then_some([0.0, 0.0])).collect(), [PIECE as f32 / 2.0; 2], PIECE as f32 * 1.2),
     };
-    let fit = if v.mode == Mode::Plates { f.w.min(f.h * 2) } else { f.w.min(f.h) };
+    let fit = if v.mode == Mode::Plates { f.w.min(f.h * 3 / 2) } else { f.w.min(f.h) };
     let scale = (fit as f32 * 0.9 / span) * v.zoom;
     let (sy, cy) = v.yaw.sin_cos();
     let (st, ct) = v.tilt.sin_cos();
@@ -146,15 +171,28 @@ fn render(f: &mut Frame, pieces: &[Piece], v: &View) {
     };
     if v.mode == Mode::Plates {
         for n in 0..plates {
-            let c = |x: f32, y: f32| project([x + n as f32 * 276.0, y, -0.2]);
+            let c = |x: f32, y: f32| project([x + plate_at(n)[0], y + plate_at(n)[1], -0.2]);
             let (a, b, cc, d) = (c(0.0, 0.0), c(256.0, 0.0), c(256.0, 256.0), c(0.0, 256.0));
             f.triangle([a, b, cc], 0x3A414C, 0);
             f.triangle([a, cc, d], 0x3A414C, 0);
         }
     }
+    let mut draw: Vec<(usize, [f32; 2], &[([V; 3], u8)])> = Vec::new();
     for (i, p) in pieces.iter().enumerate() {
         let Some(at) = place[i] else { continue };
-        for (t, c) in &p.tris {
+        draw.push((i, at, &p.tris));
+        if v.inlays && v.mode != Mode::Plates {
+            draw.push((i, at, &draped[i]));
+        }
+    }
+    if v.mode == Mode::Plates {
+        for p in loose {
+            let o = plate_at(p.plate);
+            draw.push((usize::MAX - usize::from(p.id.ends_with("-tag")), [p.plate_pos[0] + o[0], p.plate_pos[1] + o[1]], &p.tris));
+        }
+    }
+    for (i, at, tris) in draw {
+        for (t, c) in tris {
             let world = t.map(|q| [q[0] + at[0], q[1] + at[1], q[2]]);
             let s = world.map(&project);
             // flat shading from the screen-space normal
@@ -165,9 +203,9 @@ fn render(f: &mut Frame, pieces: &[Piece], v: &View) {
             let light = 0.35 + 0.65 * ((-0.4 * n[0] + 0.5 * n[1] + 0.75 * n[2]) / len).max(0.0);
             let boost = if i == v.selected && v.mode != Mode::Single { 1.18 } else { 1.0 };
             // darken the engraved recess so it shows when seen straight on
-            let recess = if v.flipped && t.iter().all(|q| (q[2] - 0.6).abs() < 0.01) { 0.45 } else { 1.0 };
+            let recess = if (v.flipped || i == usize::MAX - 1) && t.iter().all(|q| (q[2] - 0.6).abs() < 0.01) { 0.45 } else { 1.0 };
             let rgb = FILAMENTS[*c as usize].1.map(|k| (k as f32 * light * boost * recess).min(255.0) as u32);
-            f.triangle(s, rgb[0] << 16 | rgb[1] << 8 | rgb[2], i as u8 + 1);
+            f.triangle(s, rgb[0] << 16 | rgb[1] << 8 | rgb[2], if i < pieces.len() { i as u8 + 1 } else { 0 });
         }
     }
     if v.labels && !v.flipped {
@@ -181,7 +219,7 @@ fn render(f: &mut Frame, pieces: &[Piece], v: &View) {
 
 const HELP: &str = "Drag: rotate | right-drag: pan | scroll: zoom | click: select
 1 assembled | 2 plates | 3 single piece | arrows: previous/next piece
-B flip to underside | L labels | E/R explode more/less | T top view | Esc quit";
+B flip to underside | I river strips on/off | L labels | E/R explode more/less | T top view | Esc quit";
 
 fn main() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("models");
@@ -194,7 +232,17 @@ fn main() -> Result<()> {
         pieces.extend(load(&path, n)?);
     }
     pieces.sort_by_key(|p| (p.id.as_bytes()[1], p.id.as_bytes()[0]));
-    let mut v = View { mode: Mode::Assembled, yaw: 0.0, tilt: 0.75, zoom: 1.0, pan: [0.0; 2], flipped: false, explode: 0.0, selected: 0, labels: true };
+    let mut loose = Vec::new();
+    let terrain_plates = pieces.iter().map(|p| p.plate + 1).max().unwrap_or(0);
+    for n in 0.. {
+        let path = root.join(format!("rivers-{}.3mf", n + 1));
+        if !path.exists() {
+            break;
+        }
+        loose.extend(load(&path, terrain_plates + n)?);
+    }
+    let draped: Vec<_> = pieces.iter().map(|p| loose.iter().find(|w| w.id == format!("{}-water", p.id)).map(|w| drape(p, w)).unwrap_or_default()).collect();
+    let mut v = View { mode: Mode::Assembled, yaw: 0.0, tilt: 0.75, zoom: 1.0, pan: [0.0; 2], flipped: false, explode: 0.0, selected: 0, labels: true, inlays: true };
 
     // `viewer --snapshot out.png [assembled|underside|plates|single ID]`
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -210,7 +258,7 @@ fn main() -> Result<()> {
             _ => v.labels = false,
         }
         let mut f = Frame::new(1400, 1000);
-        render(&mut f, &pieces, &v);
+        render(&mut f, &pieces, &loose, &draped, &v);
         let mut enc = png::Encoder::new(File::create(args.get(1).context("output path")?)?, 1400, 1000);
         enc.set_color(png::ColorType::Rgb);
         let data: Vec<u8> = f.px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
@@ -240,6 +288,7 @@ fn main() -> Result<()> {
                 Key::Left | Key::Up => v.selected = (v.selected + n - 1) % n,
                 Key::B => v.flipped = !v.flipped,
                 Key::L => v.labels = !v.labels,
+                Key::I => v.inlays = !v.inlays,
                 Key::E => v.explode = (v.explode + 0.1).min(0.6),
                 Key::R => v.explode = (v.explode - 0.1).max(0.0),
                 Key::T => (v.yaw, v.tilt, v.zoom, v.pan) = (0.0, 0.0, 1.0, [0.0; 2]),
@@ -281,7 +330,7 @@ fn main() -> Result<()> {
         }
         (down, last) = (left, mouse);
         if dirty {
-            render(&mut f, &pieces, &v);
+            render(&mut f, &pieces, &loose, &draped, &v);
             let p = &pieces[v.selected];
             win.set_title(&format!("Gardunha puzzle | piece {} | plate {} | {:.1} mm tall", p.id, p.plate + 1, p.height));
             dirty = false;
