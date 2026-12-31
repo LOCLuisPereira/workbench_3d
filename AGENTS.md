@@ -26,7 +26,7 @@ Instructions for coding agents working in this repo. `CLAUDE.md` imports this fi
 
 ## Deliverables (every project)
 
-- Print-ready `.3mf` files in `models/`: `test-<piece>.3mf` and `plate-<n>.3mf`, plus `rivers-<n>.3mf` and `test-rivers-<piece>.3mf` for terrain with water
+- Print-ready `.3mf` files in `models/`: `test-<piece>.3mf` and `plate-<n>.3mf`, plus strip files when a feature is inlaid
 - A Rust viewer that reads those exact files: assembled, plates, single piece, underside, piece IDs, a `--snapshot` mode, launched with `cargo view`
 - A preview image for approval, and for terrain a labelled topographic map (places, peaks with heights, water, roads, contours, piece grid, scale, north, legend, data credits) in `docs/`
 - `root.md` with design choices, filament slots, print time and grams per file, and commands
@@ -36,11 +36,11 @@ Instructions for coding agents working in this repo. `CLAUDE.md` imports this fi
 Filament changes dominate time and waste. Design them out before tuning settings:
 
 - Make colours flat height bands, so each layer prints in one filament. No surface painting
-- **Default suggestion: inlay thin features.** For any new print with thin features in another colour (rivers, streams, roads, borders, lettering), propose at the brief and preview stages to leave a groove in the model and print the feature separately as flat strips glued in. Say what it saves and what it costs (gluing, fragile strips); the owner decides
-- Proven on water (`inlay.rs`): 0.8 mm groove, 0.6 mm strip, 0.1 mm clearance per side, at least 1 mm wide
+- **Default suggestion: inlay thin features.** For any new print with thin features in another colour (rivers, streams, roads, borders, lettering), propose at the brief and preview stages to leave a groove in the model and print the feature separately as flat strips glued in. Say what it saves and what it costs (gluing, fragile strips); the owner decides. On Gardunha the water strips were too thin and fell out, and the owner dropped them: say this when suggesting it, and test-fit one before building the rest
+- Do not reuse the `inlay.rs` strip dimensions as they are: the groove walls slope, so the groove is far wider than the strip
 - Lay strips out as seen on their piece, with an ID tag, and leave out bits under 4 mm
 
-On Gardunha this took the set from 21 h and 332 g (painted water) to 12 h and 239 g (sliced, fit not yet test-printed).
+On Gardunha this took the set from 21 h and 332 g (painted water) to 12 h and 239 g (sliced estimate; the strips did not work in print).
 
 ## Slicing
 
@@ -66,7 +66,7 @@ The owner only opens the file in Bambu Studio, checks the colors and prints: no 
 
 | Slot | Color | Used for |
 |---|---|---|
-| 1 | blue | base, lowest ground, water strips |
+| 1 | blue | base, lowest ground, water |
 | 2 | white | middle heights |
 | 3 | orange | high ground |
 | 4 | red | highest ridges and peaks |

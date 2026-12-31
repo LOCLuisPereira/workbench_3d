@@ -6,7 +6,7 @@
 
 | Project | What it is |
 |---|---|
-| [serra-da-gardunha](projects/serra-da-gardunha/root.md) | 25 x 25 cm, 36-piece terrain puzzle of Serra da Gardunha, Portugal, with inlaid rivers |
+| [serra-da-gardunha](projects/serra-da-gardunha/root.md) | 25 x 25 cm, 36-piece terrain puzzle of Serra da Gardunha, Portugal |
 
 ![Labelled map of the puzzle area](projects/serra-da-gardunha/docs/topographic-map.svg)
 
@@ -21,7 +21,7 @@ cargo run --release --bin generate   # downloads map data, writes ../models/*.3m
 cargo view                           # 3D viewer
 ```
 
-Models are not in git; `generate` rebuilds them. Then open a `.3mf` in Bambu Studio, load blue, white, orange and red in slots 1 to 4, and print `test-C3.3mf` and `test-rivers-C3.3mf` before the plates. The `rivers-` files are the blue strips to glue into the grooves.
+Models are not in git; `generate` rebuilds them. Then open a `.3mf` in Bambu Studio, load blue, white, orange and red in slots 1 to 4, and print `test-C3.3mf` before the plates. Ignore the `rivers-` files: the river strips were dropped from this puzzle.
 
 ## Slicing optimization
 
@@ -31,13 +31,13 @@ All 36 pieces, slicer estimates:
 |---|---|---|
 | Painted water, 0.20mm Standard | 23 h 27 | 458 g |
 | Painted water, tuned settings | 21 h 08 | 332 g |
-| Inlaid water, tuned settings | 11 h 47 | 239 g |
+| Empty water grooves, no strips, tuned settings | 11 h 06 | 234 g |
 
-- **Separate water strips:** the biggest saving, as there are far fewer filament changes
+- **Water left unpainted in grooves:** the biggest saving, as there are far fewer filament changes. Separate strips to fill the grooves were tried and fell out
 - **Colours as flat height bands:** each layer prints in one filament
 - **Lightning infill at 10%**, purge into infill and purge volumes per color pair
 
-None of this has been verified on a physical print yet. Check that the strips fit and bend, and that the pieces feel solid.
+Times and weights are slicer estimates.
 
 To try other settings:
 
