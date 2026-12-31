@@ -36,10 +36,11 @@ Instructions for coding agents working in this repo. `CLAUDE.md` imports this fi
 Filament changes dominate time and waste. Design them out before tuning settings:
 
 - Make colours flat height bands, so each layer prints in one filament. No surface painting
-- Print thin features such as water as separate flat inlay strips that glue into grooves (`inlay.rs`): 0.8 mm groove, 0.6 mm strip, 0.1 mm clearance per side, at least 1 mm wide
+- **Default suggestion: inlay thin features.** For any new print with thin features in another colour (rivers, streams, roads, borders, lettering), propose at the brief and preview stages to leave a groove in the model and print the feature separately as flat strips glued in. Say what it saves and what it costs (gluing, fragile strips); the owner decides
+- Proven on water (`inlay.rs`): 0.8 mm groove, 0.6 mm strip, 0.1 mm clearance per side, at least 1 mm wide
 - Lay strips out as seen on their piece, with an ID tag, and leave out bits under 4 mm
 
-On Gardunha this took the set from 21 h and 332 g (painted water) to 12 h and 239 g.
+On Gardunha this took the set from 21 h and 332 g (painted water) to 12 h and 239 g (sliced, fit not yet test-printed).
 
 ## Slicing
 
