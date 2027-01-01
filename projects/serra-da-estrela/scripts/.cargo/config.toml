@@ -1,0 +1,2 @@
+[alias]
+view = "run --release --bin html"

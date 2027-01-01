@@ -7,6 +7,7 @@
 | Project | What it is |
 |---|---|
 | [serra-da-gardunha](projects/serra-da-gardunha/root.md) | 25 x 25 cm, 36-piece terrain puzzle of Serra da Gardunha, Portugal |
+| [serra-da-estrela](projects/serra-da-estrela/root.md) | 50 x 50 cm, 576-piece terrain puzzle of Serra da Estrela with drop-in water |
 
 ![Labelled map of the puzzle area](projects/serra-da-gardunha/docs/topographic-map.svg)
 
@@ -53,6 +54,8 @@ cargo run --release --bin tune -- ../models/plate-2.3mf -- layer_height=0.24
 - Print one test piece before a full plate
 - Avoid dull pieces: check the relief of every piece
 - Check free disk space before slicing
+
+For Serra da Estrela, run from `projects/serra-da-estrela/scripts`: `cargo run --release --bin generate`, then `cargo view` to write `../models/viewer.html`, an HTML view of the puzzle.
 
 Working standards for coding agents are in [AGENTS.md](AGENTS.md).
 

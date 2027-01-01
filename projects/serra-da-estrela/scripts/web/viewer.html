@@ -1,0 +1,133 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Serra da Estrela puzzle</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#23252a;color:#eee;font:14px system-ui,sans-serif}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#ids{pointer-events:none}
+#bar{position:absolute;top:8px;left:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#000a;padding:8px;border-radius:8px;max-width:calc(100% - 32px)}
+button,input,select{font:inherit;background:#3a3d45;color:#eee;border:0;border-radius:5px;padding:5px 9px}
+button.on{background:#c8641a}
+input{width:64px}
+#info{position:absolute;bottom:8px;left:8px;background:#000a;padding:6px 10px;border-radius:8px}
+</style>
+<canvas id="gl"></canvas><canvas id="ids"></canvas>
+<div id="bar">
+<button data-mode="puzzle">Puzzle</button><button data-mode="plate">Plate</button><select id="plate"></select>
+<button data-mode="piece">Piece</button><input id="find" placeholder="ID, e.g. S9">
+<button id="water">Water</button><button id="lift">Lift water</button><button id="under">Underside</button><button id="labels">IDs</button>
+</div>
+<div id="info"></div>
+<script>
+const D = /*DATA*/null;
+const $ = s => document.querySelector(s), gl = $('#gl').getContext('webgl2', {antialias:true, preserveDrawingBuffer:true});
+const vs = `#version 300 es
+in vec3 p; uniform mat4 m; uniform vec3 o; out vec3 w;
+void main(){ w = p / 800.0 + o; gl_Position = m * vec4(w, 1.0); }`;
+const fs = `#version 300 es
+precision highp float; in vec3 w; uniform vec3 c; out vec4 f;
+void main(){ vec3 n = normalize(cross(dFdx(w), dFdy(w)));
+ float s = 0.38 + 0.62 * max(dot(n, normalize(vec3(-0.5, 0.45, 0.75))), 0.0); f = vec4(c * s, 1.0); }`;
+const prog = gl.createProgram();
+for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+  const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s);
+  gl.attachShader(prog, s);
+}
+gl.linkProgram(prog); gl.useProgram(prog);
+const U = n => gl.getUniformLocation(prog, n), um = U('m'), uo = U('o'), uc = U('c'), ap = gl.getAttribLocation(prog, 'p');
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+function upload([colour, v, i, wide]) {
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, bytes(v), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 3, gl.UNSIGNED_SHORT, false, 0, 0);
+  const idx = bytes(i);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  return {vao, colour, n: idx.length / (wide ? 4 : 2), type: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT};
+}
+const pieces = D.pieces.map(p => ({...p, body: p.body.map(upload), water: p.water.map(([floor, m]) => [floor, upload(m)])}));
+const plates = [...new Set(pieces.map(p => p.plate))].sort((a, b) => a - b);
+for (const n of plates) $('#plate').add(new Option('Plate ' + n, n));
+
+const S = {mode:'puzzle', plate:1, piece:pieces.find(p => p.id === D.test) || pieces[0], water:true, lift:false, under:false, labels:false, yaw:0, pitch:0.85, zoom:1, pan:[0,0]};
+const shown = () => S.mode === 'puzzle' ? pieces : S.mode === 'plate' ? pieces.filter(p => p.plate === S.plate) : [S.piece];
+const place = p => S.mode === 'puzzle' ? p.at : S.mode === 'plate' ? p.bed : [0, 0];
+const centre = () => S.mode === 'puzzle' ? [250, 250, 15] : S.mode === 'plate' ? [151, 128, 15] : [10.25, 10.25, S.piece.top / 2];
+const span = () => S.mode === 'puzzle' ? 540 : S.mode === 'plate' ? 220 : Math.max(45, S.piece.top * 1.5);
+let M;
+function matrix(w, h) {
+  const pitch = S.under ? -S.pitch : S.pitch, cy = Math.cos(S.yaw), sy = Math.sin(S.yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const right = [cy, sy, 0], up = [-sy * sp, cy * sp, cp], view = [sy * cp, -cy * cp, sp];
+  const s = 2 * S.zoom / span(), k = [s * Math.min(1, h / w), s * Math.min(1, w / h), -1 / 2000], c = centre();
+  const m = new Float32Array(16);
+  [right, up, view].forEach((a, r) => {
+    for (let j = 0; j < 3; j++) m[j * 4 + r] = a[j] * k[r];
+    m[12 + r] = -k[r] * (a[0] * c[0] + a[1] * c[1] + a[2] * c[2]) + (r < 2 ? S.pan[r] : 0);
+  });
+  m[15] = 1;
+  return m;
+}
+let queued = false;
+const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+function draw() {
+  queued = false;
+  const dpr = devicePixelRatio, w = innerWidth, h = innerHeight;
+  for (const c of [$('#gl'), $('#ids')]) { c.width = w * dpr; c.height = h * dpr; }
+  gl.viewport(0, 0, w * dpr, h * dpr); gl.enable(gl.DEPTH_TEST); gl.clearColor(0.137, 0.145, 0.165, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  M = matrix(w, h); gl.uniformMatrix4fv(um, false, M);
+  const mesh = (m, x, y, z) => { gl.uniform3f(uo, x, y, z); gl.uniform3fv(uc, D.colours[m.colour].map(v => v / 255)); gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, m.type, 0); };
+  for (const p of shown()) {
+    const [x, y] = place(p);
+    for (const m of p.body) mesh(m, x, y, 0);
+    if (S.water) for (const [floor, m] of p.water) mesh(m, x, y, floor + (S.lift ? 14 : 0));
+  }
+  const g = $('#ids').getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  if (S.labels && S.mode !== 'piece') {
+    g.font = `${Math.max(8, Math.min(14, 11 * S.zoom))}px system-ui`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#000'; g.fillStyle = '#fff';
+    for (const p of shown()) { const [x, y] = screen(p); g.strokeText(p.id, x, y); g.fillText(p.id, x, y); }
+  }
+  const p = S.piece;
+  $('#info').textContent = S.mode === 'puzzle' ? `${pieces.length} pieces. Drag to turn, shift-drag to move, scroll to zoom, click a piece.`
+    : S.mode === 'plate' ? `plate-${S.plate}.3mf and water-${S.plate}.3mf: ${shown().length} pieces. Each insert is printed where its piece sits.`
+    : `${p.id}: plate ${p.plate}, ${p.top.toFixed(1)} mm tall, ${p.water.length ? p.water.length + ' water insert(s)' : 'no water'}`;
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
+  for (const k of ['water', 'lift', 'under', 'labels']) $('#' + k).classList.toggle('on', S[k]);
+  $('#plate').value = S.plate;
+}
+function screen(p) {
+  const [x, y] = place(p), v = [x + 10.25, y + 10.25, p.top];
+  const q = r => M[r] * v[0] + M[4 + r] * v[1] + M[8 + r] * v[2] + M[12 + r];
+  return [(q(0) + 1) / 2 * innerWidth, (1 - q(1)) / 2 * innerHeight];
+}
+function mode(m) { S.mode = m; S.yaw = m === 'piece' ? 0.7 : 0; S.zoom = 1; S.pan = [0, 0]; redraw(); }
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => mode(b.dataset.mode));
+$('#plate').onchange = e => { S.plate = +e.target.value; mode('plate'); };
+$('#find').onchange = e => { const p = pieces.find(p => p.id === e.target.value.trim().toUpperCase()); if (p) { S.piece = p; mode('piece'); } };
+for (const k of ['water', 'lift', 'under', 'labels']) $('#' + k).onclick = () => { S[k] = !S[k]; redraw(); };
+let drag = null;
+$('#gl').onpointerdown = e => { drag = {x: e.clientX, y: e.clientY, moved: 0}; e.target.setPointerCapture(e.pointerId); };
+$('#gl').onpointermove = e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+  if (e.shiftKey || e.buttons === 2) { S.pan[0] += 2 * dx / innerWidth; S.pan[1] -= 2 * dy / innerHeight; }
+  else { S.yaw += dx * 0.008; S.pitch = Math.max(0.05, Math.min(Math.PI / 2, S.pitch + dy * 0.008)); }
+  redraw();
+};
+$('#gl').onpointerup = e => {
+  if (drag && drag.moved < 5 && S.mode !== 'piece') {
+    const near = shown().map(p => { const [x, y] = screen(p); return [Math.hypot(x - e.clientX, y - e.clientY), p]; }).sort((a, b) => a[0] - b[0])[0];
+    if (near[0] < 25 * S.zoom) { S.piece = near[1]; mode('piece'); }
+  }
+  drag = null;
+};
+$('#gl').oncontextmenu = e => e.preventDefault();
+$('#gl').onwheel = e => { e.preventDefault(); S.zoom = Math.max(0.5, Math.min(20, S.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); };
+addEventListener('resize', redraw);
+for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
+  if (k === 'plate') { S.plate = +v; S.mode = 'plate'; }
+  else if (k === 'piece') { S.piece = pieces.find(p => p.id === v) || S.piece; S.mode = 'piece'; S.yaw = 0.7; }
+  else if (k in S) S[k] = +v;
+}
+redraw();
+</script>
