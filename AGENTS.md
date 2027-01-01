@@ -23,6 +23,7 @@ Instructions for coding agents working in this repo. `CLAUDE.md` imports this fi
 5. **Slice:** every file through the Bambu Studio CLI; record time and filament.
 6. **Inspect:** viewer snapshots, including undersides.
 7. **Deliver**, update `root.md`, then test-print one piece before the full set.
+8. **Learn:** once printed, photograph it, write what worked and what did not in `root.md`, and move durable lessons into this file.
 
 ## Deliverables (every project)
 
@@ -40,11 +41,13 @@ Filament changes dominate time and waste. Design them out before tuning settings
 - Do not reuse the `inlay.rs` strip dimensions as they are: the groove walls slope, so the groove is far wider than the strip
 - Lay strips out as seen on their piece, with an ID tag, and leave out bits under 4 mm
 
-On Gardunha this took the set from 21 h and 332 g (painted water) to 12 h and 239 g (sliced estimate; the strips did not work in print).
+On Gardunha, painted water took 21 h 08 and 332 g; leaving the grooves empty took 11 h 06 and 234 g (sliced estimates). The printed empty grooves still read as rivers, so offer that as an option next to strips: it needs no gluing.
 
 ## Slicing
 
 Start from lightning infill 10%, purge into infill and per-color-pair purge volumes (in `settings.rs`): on Gardunha this cut filament 27% and time 10% against 0.20mm Standard. Compare settings with `cargo run --release --bin tune` and keep only optimized model files.
+
+Purge volumes in `settings.rs` are set for the colors in `FILAMENTS` (blue in slot 1). Recheck them when a filament color changes. Gardunha was printed with black instead and shows a grey band below the white: purge bleed or thin white over black, not determined.
 
 ## Definition of print-ready
 
@@ -106,6 +109,17 @@ Models stay out of git to keep the repo small; `.gitignore` covers `models/` and
 - Tunable values are named constants at the top of the file.
 - `projects/serra-da-gardunha/scripts/` is the working reference for terrain, 3MF writing, engraving and the viewer.
 
+**Mesh and terrain** (values and fixes proven on Gardunha)
+- About 0.4 mm mesh cells, 2.4 mm base slab, terrain at least 3.4 mm high
+- Check `open_edges() == 0` on every part before writing
+- Cells touching only at a corner make a mesh non-manifold: run `fill_corners` on masks
+- Nudge heights that land on a color band level, and cut shared edges in a fixed point order, so neighbours get identical vertices
+- Downloaded data is cached in `files/data/`; delete a file there to fetch it again
+
+## References
+
+`topo_puzzle/references/` holds the owner's photos: the reference prints and the printed Gardunha puzzle. Its `README.md` says what each shows; add a line there for new photos.
+
 ## Setup and gotchas
 
 - macOS; Bambu Lab A1, 0.4 mm nozzle; Bambu PLA Basic, 0.20mm Standard; Bambu Studio 02.09.02.65
@@ -119,7 +133,7 @@ Models stay out of git to keep the repo small; `.gitignore` covers `models/` and
 
 ## Publishing
 
-The repo is public. Commit with the GitHub no-reply email, never a personal one, and add nothing private. Credit data sources in `README.md`.
+The repo is public. Commit with the GitHub no-reply email, never a personal one, and add nothing private. Credit data sources in `README.md`. Check photos for location data and anything private before committing them.
 
 ## Maintaining this file
 

@@ -1,9 +1,9 @@
 ---
 name: serra-da-gardunha
 description: 25 x 25 cm, 36-piece terrain puzzle of Serra da Gardunha without rivers
-status: printing
+status: done
 created: 2026-12-30
-updated: 2026-12-31
+updated: 2027-01-01
 filaments: ["PLA Basic blue", "PLA Basic white", "PLA Basic orange", "PLA Basic red"]
 ---
 
@@ -24,7 +24,7 @@ Colours are flat height bands, so every layer prints in one filament.
 
 | Filament slot | Colour | Used for |
 |---|---|---|
-| 1 | blue | base, lowest 60 m |
+| 1 | blue (printed in black) | base, lowest 60 m |
 | 2 | white | up to 700 m |
 | 3 | orange | 700-950 m |
 | 4 | red | above 950 m |
@@ -33,6 +33,11 @@ Colours are flat height bands, so every layer prints in one filament.
 
 This project is built without rivers. The inlay strips were too thin and fell out of the printed pieces, so do not print `rivers-<n>.3mf` or `test-rivers-C3.3mf`.
 The pieces keep their empty river grooves, so the whole set matches. `generate` still writes the grooves and strip files.
+
+## Result
+
+All 36 pieces printed and assembled; photos and notes in [topo_puzzle/references](../../topo_puzzle/references/README.md).
+The owner considers the trial a success: overall quality and the pipeline were the focus. The empty grooves read well as rivers. Print settings can still be optimized (there is some stringing on the high ground). The photos were taken on an uneven surface, so they do not show how well the pieces fit.
 
 ## Printing (Bambu Studio CLI estimates, 0.20 mm, A1)
 
